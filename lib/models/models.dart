@@ -163,3 +163,70 @@ class PdcSummary {
         dueDate: j['due_date'],
       );
 }
+
+class CategoryOption {
+  final int id;
+  final String name;
+  final String code;
+  final int openPoCount;
+  final List<String> inchargeNames;
+  CategoryOption({required this.id, required this.name, required this.code, required this.openPoCount, required this.inchargeNames});
+  factory CategoryOption.fromJson(Map<String, dynamic> j) => CategoryOption(
+        id: j['id'],
+        name: j['name'],
+        code: (j['code'] ?? '').toString(),
+        openPoCount: (j['open_po_count'] ?? 0) as int,
+        inchargeNames: List<String>.from(j['incharge_names'] ?? const []),
+      );
+  bool get isPurchasing => code == 'purchasing';
+}
+
+class PoCard {
+  final int id;
+  final String orderNo;
+  final String type;
+  final String status;
+  final String orderDate;
+  final bool selectable;
+  final String? note;
+  final List<String> inchargeNames;
+  PoCard({required this.id, required this.orderNo, required this.type, required this.status, required this.orderDate,
+      required this.selectable, this.note, required this.inchargeNames});
+  factory PoCard.fromJson(Map<String, dynamic> j) => PoCard(
+        id: j['id'],
+        orderNo: j['order_no'],
+        type: j['type'],
+        status: j['status'],
+        orderDate: j['order_date'],
+        selectable: j['selectable'] == true,
+        note: j['note'],
+        inchargeNames: List<String>.from(j['incharge_names'] ?? const []),
+      );
+}
+
+class VendorPoGroup {
+  final int vendorId;
+  final String vendorName;
+  final List<PoCard> pos;
+  VendorPoGroup({required this.vendorId, required this.vendorName, required this.pos});
+  factory VendorPoGroup.fromJson(Map<String, dynamic> j) => VendorPoGroup(
+        vendorId: j['vendor_id'],
+        vendorName: j['vendor_name'] ?? '',
+        pos: (j['pos'] as List).map((e) => PoCard.fromJson(e)).toList(),
+      );
+}
+
+class DirectItem {
+  String name;
+  double qty;
+  String unit;
+  double rate;
+  DirectItem({required this.name, required this.qty, required this.unit, required this.rate});
+  double get amount => qty * rate;
+  Map<String, String> toFields(int i) => {
+        'items[$i][description]': name,
+        'items[$i][quantity]': qty.toString(),
+        'items[$i][unit]': unit,
+        'items[$i][unit_price]': rate.toString(),
+      };
+}

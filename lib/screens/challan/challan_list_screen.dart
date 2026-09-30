@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/models.dart';
 import '../../services/challan_service.dart';
-import 'challan_type_screen.dart';
+import 'challan_direction_screen.dart';   // was: challan_type_screen.dart
 import 'challan_detail_screen.dart';
 
 class ChallanListScreen extends StatefulWidget {

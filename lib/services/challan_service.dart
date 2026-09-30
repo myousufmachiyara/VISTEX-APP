@@ -2,15 +2,14 @@ import '../models/models.dart';
 import 'api_client.dart';
 
 class ChallanService {
-  static Future<List<VendorOption>> vendorsForType(String type) async {
-    final data = await ApiClient.get('/challans/vendors-for-type', query: {'type': type});
-    return (data as List).map((e) => VendorOption.fromJson(e)).toList();
+  static Future<List<CategoryOption>> categories() async {
+    final data = await ApiClient.get('/challans/categories');
+    return (data as List).map((e) => CategoryOption.fromJson(e)).toList();
   }
 
-  static Future<List<PoOption>> posForVendor(String type, int vendorId) async {
-    final data = await ApiClient.get('/challans/pos-for-vendor',
-        query: {'type': type, 'vendor_id': vendorId.toString()});
-    return (data as List).map((e) => PoOption.fromJson(e)).toList();
+  static Future<List<VendorPoGroup>> categoryPos(int categoryId) async {
+    final data = await ApiClient.get('/challans/category-pos', query: {'category_id': categoryId.toString()});
+    return (data as List).map((e) => VendorPoGroup.fromJson(e)).toList();
   }
 
   static Future<List<ChallanLineItem>> expectedItems(int poId) async {
@@ -33,6 +32,7 @@ class ChallanService {
     String? vendorChallanNo,
     required bool hasObjection,
     String? objectionRemarks,
+    String? voicePath,
     String? remarks,
     required List<ChallanLineItem> items,
     required List<String> imagePaths,
@@ -42,19 +42,37 @@ class ChallanService {
       'received_date': receivedDate,
       'has_objection': hasObjection ? '1' : '0',
       if (vendorChallanNo != null) 'vendor_challan_no': vendorChallanNo,
-      if (objectionRemarks != null) 'objection_remarks': objectionRemarks,
+      if (objectionRemarks != null && objectionRemarks.isNotEmpty) 'objection_remarks': objectionRemarks,
       if (remarks != null) 'remarks': remarks,
     };
-
     for (int i = 0; i < items.length; i++) {
       fields.addAll(items[i].toJson(i));
     }
+    final data = await ApiClient.multipart('/challans', fields, {
+      'challan_images[]': imagePaths,
+      if (voicePath != null) 'objection_voice': [voicePath],
+    });
+    return data as Map<String, dynamic>;
+  }
 
-    final data = await ApiClient.multipart(
-      '/challans',
-      fields,
-      {'challan_images[]': imagePaths},
-    );
+  static Future<Map<String, dynamic>> createDirect({
+    required int categoryId,
+    required String vendorName,
+    required String receivedDate,
+    String? remarks,
+    required List<DirectItem> items,
+    required List<String> imagePaths,
+  }) async {
+    final fields = <String, String>{
+      'category_id': categoryId.toString(),
+      'vendor_name': vendorName,
+      'received_date': receivedDate,
+      if (remarks != null && remarks.isNotEmpty) 'remarks': remarks,
+    };
+    for (int i = 0; i < items.length; i++) {
+      fields.addAll(items[i].toFields(i));
+    }
+    final data = await ApiClient.multipart('/challans/direct', fields, {'challan_images[]': imagePaths});
     return data as Map<String, dynamic>;
   }
 }

@@ -1,33 +1,55 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import 'login_screen.dart';
-import 'challan/challan_list_screen.dart';
+import 'challan/challan_direction_screen.dart';
 import 'po/po_list_screen.dart';
 import 'pdc/pdc_list_screen.dart';
 import 'static/static_placeholder_screen.dart';
 
+class _Module {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final WidgetBuilder? builder;
+  _Module(this.icon, this.label, this.color, [this.builder]);
+}
+
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
-  static const _activeModules = [
-    {'icon': Icons.local_shipping, 'label': 'Challan', 'color': Colors.teal},
-    {'icon': Icons.shopping_cart, 'label': 'Purchase Orders', 'color': Colors.indigo},
-    {'icon': Icons.receipt_long, 'label': 'PDC Cheques', 'color': Colors.deepPurple},
-  ];
-
-  static const _staticModules = [
-    {'icon': Icons.inventory_2, 'label': 'Yarn Issue'},
-    {'icon': Icons.swap_horiz, 'label': 'Stock Movement'},
-    {'icon': Icons.precision_manufacturing, 'label': 'Processing Issue'},
-    {'icon': Icons.work, 'label': 'Jobs'},
-    {'icon': Icons.trending_up, 'label': 'Forecasts'},
-    {'icon': Icons.account_balance_wallet, 'label': 'Vouchers'},
-    {'icon': Icons.people, 'label': 'Vendors'},
-    {'icon': Icons.groups, 'label': 'Customers'},
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final sections = <String, List<_Module>>{
+      'Purchase': [
+        _Module(Icons.local_shipping, 'Challan', Colors.teal, (_) => const ChallanDirectionScreen()),
+        _Module(Icons.shopping_cart, 'Purchase Orders', Colors.indigo, (_) => const PoListScreen()),
+        _Module(Icons.move_to_inbox, 'Receivings (GRN)', Colors.blueGrey),
+        _Module(Icons.assignment_return, 'Returns', Colors.blueGrey),
+        _Module(Icons.report_problem, 'Objections', Colors.blueGrey),
+      ],
+      'Finance': [
+        _Module(Icons.receipt_long, 'PDC Cheques', Colors.deepPurple, (_) => const PdcListScreen()),
+        _Module(Icons.account_balance_wallet, 'Vouchers', Colors.blueGrey),
+      ],
+      'Production': [
+        _Module(Icons.inventory_2, 'Yarn Issue', Colors.blueGrey),
+        _Module(Icons.swap_horiz, 'Stock Movement', Colors.blueGrey),
+        _Module(Icons.precision_manufacturing, 'Processing Issue', Colors.blueGrey),
+      ],
+      'Sales': [
+        _Module(Icons.work, 'Jobs / Orders', Colors.blueGrey),
+        _Module(Icons.trending_up, 'Forecasts', Colors.blueGrey),
+      ],
+      'Parties & Catalog': [
+        _Module(Icons.people, 'Vendors', Colors.blueGrey),
+        _Module(Icons.groups, 'Customers', Colors.blueGrey),
+        _Module(Icons.support_agent, 'Brokers', Colors.blueGrey),
+        _Module(Icons.place, 'Locations', Colors.blueGrey),
+        _Module(Icons.category, 'Products', Colors.blueGrey),
+        _Module(Icons.label, 'Categories', Colors.blueGrey),
+      ],
+    };
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dashboard'),
@@ -37,8 +59,7 @@ class DashboardScreen extends StatelessWidget {
             onPressed: () async {
               await AuthService.logout();
               if (context.mounted) {
-                Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const LoginScreen()), (r) => false);
+                Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (r) => false);
               }
             },
           ),
@@ -47,14 +68,13 @@ class DashboardScreen extends StatelessWidget {
       body: FutureBuilder<String>(
         future: AuthService.userName(),
         builder: (context, snapshot) {
-          return SingleChildScrollView(
+          return ListView(
             padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Welcome, ${snapshot.data ?? ''}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+            children: [
+              Text('Welcome, ${snapshot.data ?? ''}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+              for (final entry in sections.entries) ...[
                 const SizedBox(height: 20),
-                const Text('Active Modules', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
+                Text(entry.key, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
                 const SizedBox(height: 10),
                 GridView.count(
                   crossAxisCount: 3,
@@ -62,94 +82,45 @@ class DashboardScreen extends StatelessWidget {
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  children: _activeModules.map((m) => _ModuleTile(
-                    icon: m['icon'] as IconData,
-                    label: m['label'] as String,
-                    color: m['color'] as Color,
-                    active: true,
-                    onTap: () => _navigate(context, m['label'] as String),
-                  )).toList(),
-                ),
-                const SizedBox(height: 24),
-                const Text('Other Modules', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
-                const SizedBox(height: 10),
-                GridView.count(
-                  crossAxisCount: 3,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  children: _staticModules.map((m) => _ModuleTile(
-                    icon: m['icon'] as IconData,
-                    label: m['label'] as String,
-                    color: Colors.grey,
-                    active: false,
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => StaticPlaceholderScreen(title: m['label'] as String))),
-                  )).toList(),
+                  children: entry.value.map((m) => _ModuleTile(module: m)).toList(),
                 ),
               ],
-            ),
+            ],
           );
         },
       ),
     );
   }
-
-  void _navigate(BuildContext context, String label) {
-    Widget screen;
-    switch (label) {
-      case 'Challan':
-        screen = const ChallanListScreen();
-        break;
-      case 'Purchase Orders':
-        screen = const PoListScreen();
-        break;
-      case 'PDC Cheques':
-        screen = const PdcListScreen();
-        break;
-      default:
-        screen = StaticPlaceholderScreen(title: label);
-    }
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
-  }
 }
 
 class _ModuleTile extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final bool active;
-  final VoidCallback onTap;
-
-  const _ModuleTile({required this.icon, required this.label, required this.color, required this.active, required this.onTap});
+  final _Module module;
+  const _ModuleTile({required this.module});
 
   @override
   Widget build(BuildContext context) {
+    final active = module.builder != null;
     return InkWell(
-      onTap: onTap,
       borderRadius: BorderRadius.circular(12),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: active ? module.builder! : (_) => StaticPlaceholderScreen(title: module.label),
+      )),
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: active ? color.withOpacity(0.3) : Colors.grey.shade300),
+          border: Border.all(color: active ? module.color.withOpacity(0.3) : Colors.grey.shade300),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: active ? color : Colors.grey, size: 28),
+            Icon(module.icon, color: active ? module.color : Colors.grey, size: 28),
             const SizedBox(height: 6),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(label, textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, color: active ? Colors.black87 : Colors.grey)),
+              child: Text(module.label, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: active ? Colors.black87 : Colors.grey)),
             ),
-            if (!active)
-              const Padding(
-                padding: EdgeInsets.only(top: 2),
-                child: Text('Coming Soon', style: TextStyle(fontSize: 8, color: Colors.orange)),
-              ),
+            if (!active) const Text('Coming Soon', style: TextStyle(fontSize: 8, color: Colors.orange)),
           ],
         ),
       ),

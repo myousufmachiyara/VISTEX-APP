@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/models.dart';
 import '../../services/challan_service.dart';
-import 'challan_direction_screen.dart';   // was: challan_type_screen.dart
+import 'challan_direction_screen.dart';
 import 'challan_detail_screen.dart';
 
 class ChallanListScreen extends StatefulWidget {
@@ -21,22 +21,13 @@ class _ChallanListScreenState extends State<ChallanListScreen> {
 
   void _refresh() => setState(() => _future = ChallanService.list());
 
-  Color _statusColor(String s) {
-    switch (s) {
-      case 'Accepted': return Colors.green;
-      case 'Rejected': return Colors.red;
-      case 'PartiallyAccepted': return Colors.orange;
-      default: return Colors.blueGrey;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Challans')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
-          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChallanTypeScreen()));
+          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChallanDirectionScreen()));
           _refresh();
         },
         icon: const Icon(Icons.add),
@@ -47,6 +38,7 @@ class _ChallanListScreenState extends State<ChallanListScreen> {
         child: FutureBuilder<List<ChallanSummary>>(
           future: _future,
           builder: (context, snapshot) {
+            if (snapshot.hasError) return ListView(children: [const SizedBox(height: 120), Center(child: Text('${snapshot.error}'))]);
             if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
             final list = snapshot.data!;
             if (list.isEmpty) return const Center(child: Text('No challans yet.'));
@@ -61,11 +53,13 @@ class _ChallanListScreenState extends State<ChallanListScreen> {
                     subtitle: Text('${c.vendorName}${c.poOrderNo != null ? ' — ${c.poOrderNo}' : ''}\n${c.receivedDate}'),
                     isThreeLine: true,
                     trailing: Chip(
-                      label: Text(c.status, style: const TextStyle(fontSize: 11, color: Colors.white)),
-                      backgroundColor: _statusColor(c.status),
+                      label: Text(c.statusLabel, style: const TextStyle(fontSize: 11, color: Colors.white)),
+                      backgroundColor: challanStatusColor(c.status),
                     ),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => ChallanDetailScreen(id: c.id))),
+                    onTap: () async {
+                      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallanDetailScreen(id: c.id)));
+                      _refresh();
+                    },
                   ),
                 );
               },

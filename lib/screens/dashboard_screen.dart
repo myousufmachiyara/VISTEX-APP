@@ -5,6 +5,7 @@ import 'challan/challan_direction_screen.dart';
 import 'po/po_list_screen.dart';
 import 'pdc/pdc_list_screen.dart';
 import 'static/static_placeholder_screen.dart';
+import 'review/review_list_screen.dart';
 
 class _Module {
   final IconData icon;
@@ -14,14 +15,35 @@ class _Module {
   _Module(this.icon, this.label, this.color, [this.builder]);
 }
 
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  bool _isIncharge = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRole();
+  }
+
+  Future<void> _loadRole() async {
+    final cached = await AuthService.isIncharge();
+    if (mounted) setState(() => _isIncharge = cached);
+    await AuthService.refreshProfile(); // pick up category assignments made after login
+    final fresh = await AuthService.isIncharge();
+    if (mounted && fresh != cached) setState(() => _isIncharge = fresh);
+  }
 
   @override
   Widget build(BuildContext context) {
     final sections = <String, List<_Module>>{
       'Purchase': [
         _Module(Icons.local_shipping, 'Challan', Colors.teal, (_) => const ChallanDirectionScreen()),
+        if (_isIncharge) _Module(Icons.fact_check, 'Inspect Challans', Colors.deepOrange, (_) => const ReviewListScreen()),
         _Module(Icons.shopping_cart, 'Purchase Orders', Colors.indigo, (_) => const PoListScreen()),
         _Module(Icons.move_to_inbox, 'Receivings (GRN)', Colors.blueGrey),
         _Module(Icons.assignment_return, 'Returns', Colors.blueGrey),

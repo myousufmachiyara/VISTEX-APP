@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 class VendorOption {
   final int id;
   final String name;
@@ -58,6 +60,7 @@ class ChallanSummary {
   final String? poOrderNo;
   final String receivedDate;
   final String status;
+  final String statusLabel;
   final String? thumbnail;
 
   ChallanSummary({
@@ -68,6 +71,7 @@ class ChallanSummary {
     this.poOrderNo,
     required this.receivedDate,
     required this.status,
+    required this.statusLabel,
     this.thumbnail,
   });
 
@@ -79,6 +83,7 @@ class ChallanSummary {
         poOrderNo: j['po_order_no'],
         receivedDate: j['received_date'],
         status: j['status'],
+        statusLabel: (j['status_label'] ?? j['status']).toString(),
         thumbnail: j['thumbnail'],
       );
 }
@@ -229,4 +234,141 @@ class DirectItem {
         'items[$i][unit]': unit,
         'items[$i][unit_price]': rate.toString(),
       };
+}
+
+// ── Incharge inspection ─────────────────────────────────────────────
+
+double _d(dynamic v) => v == null ? 0 : (v as num).toDouble();
+
+Color challanStatusColor(String status) {
+  switch (status) {
+    case 'Accepted':
+    case 'Processed':
+      return const Color(0xFF2E7D32);
+    case 'AcceptedWithObjection':
+      return const Color(0xFFEF6C00);
+    case 'AwaitingAmendment':
+      return const Color(0xFF0277BD);
+    case 'Rejected':
+      return const Color(0xFFC62828);
+    default:
+      return const Color(0xFF546E7A);
+  }
+}
+
+class PendingReview {
+  final int id;
+  final String challanNo;
+  final String poOrderNo;
+  final String poType;
+  final String vendorName;
+  final String categoryName;
+  final String receivedDate;
+  final String receivedBy;
+  final bool hasObjection;
+  final String? thumbnail;
+
+  PendingReview({
+    required this.id,
+    required this.challanNo,
+    required this.poOrderNo,
+    required this.poType,
+    required this.vendorName,
+    required this.categoryName,
+    required this.receivedDate,
+    required this.receivedBy,
+    required this.hasObjection,
+    this.thumbnail,
+  });
+
+  factory PendingReview.fromJson(Map<String, dynamic> j) => PendingReview(
+        id: j['id'],
+        challanNo: j['challan_no'] ?? '',
+        poOrderNo: j['po_order_no'] ?? '',
+        poType: j['po_type'] ?? '',
+        vendorName: j['vendor_name'] ?? '',
+        categoryName: j['category_name'] ?? '',
+        receivedDate: j['received_date'] ?? '',
+        receivedBy: j['received_by'] ?? '',
+        hasObjection: j['has_objection'] == true,
+        thumbnail: j['thumbnail'],
+      );
+}
+
+/// One PO line on the inspection screen. The incharge edits
+/// acceptedQty / rejectedQty (and, for an amendment, newQuantity / newRate).
+class ReviewLine {
+  final int? purchaseOrderItemId;
+  final String description;
+  final String unit;
+  final double orderedQty;
+  final double alreadyReceived;
+  final double outstanding;
+  final double gateQty;
+  final double rate;
+  double acceptedQty;
+  double rejectedQty;
+  double? newQuantity;
+  double? newRate;
+  String note;
+
+  ReviewLine({
+    this.purchaseOrderItemId,
+    required this.description,
+    required this.unit,
+    required this.orderedQty,
+    required this.alreadyReceived,
+    required this.outstanding,
+    required this.gateQty,
+    required this.rate,
+    required this.acceptedQty,
+    required this.rejectedQty,
+    this.newQuantity,
+    this.newRate,
+    this.note = '',
+  });
+
+  factory ReviewLine.fromJson(Map<String, dynamic> j) => ReviewLine(
+        purchaseOrderItemId: j['purchase_order_item_id'],
+        description: j['description'] ?? '',
+        unit: j['unit'] ?? '',
+        orderedQty: _d(j['ordered_qty']),
+        alreadyReceived: _d(j['already_received']),
+        outstanding: _d(j['outstanding']),
+        gateQty: _d(j['gate_qty']),
+        rate: _d(j['rate']),
+        acceptedQty: _d(j['accepted_qty']),
+        rejectedQty: _d(j['rejected_qty']),
+      );
+
+  bool get overOutstanding => acceptedQty > outstanding + 0.001;
+
+  Map<String, dynamic> toJson() => {
+        'purchase_order_item_id': purchaseOrderItemId,
+        'accepted_qty': acceptedQty,
+        'rejected_qty': rejectedQty,
+        if (newQuantity != null) 'new_quantity': newQuantity,
+        if (newRate != null) 'new_rate': newRate,
+        if (note.trim().isNotEmpty) 'note': note.trim(),
+      };
+}
+
+class ReviewData {
+  final Map<String, dynamic> challan;
+  final Map<String, dynamic> po;
+  final List<ReviewLine> lines;
+  final Map<String, String> decisions;
+  final List<Map<String, dynamic>> yarnAtMill;
+
+  ReviewData({required this.challan, required this.po, required this.lines, required this.decisions, required this.yarnAtMill});
+
+  bool get isWeaving => po['type'] == 'weaving';
+
+  factory ReviewData.fromJson(Map<String, dynamic> j) => ReviewData(
+        challan: Map<String, dynamic>.from(j['challan'] ?? {}),
+        po: Map<String, dynamic>.from(j['po'] ?? {}),
+        lines: ((j['lines'] as List?) ?? []).map((e) => ReviewLine.fromJson(Map<String, dynamic>.from(e))).toList(),
+        decisions: Map<String, String>.from(j['decisions'] ?? {}),
+        yarnAtMill: ((j['weaving']?['yarn_at_mill'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e)).toList(),
+      );
 }

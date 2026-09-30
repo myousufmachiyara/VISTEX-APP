@@ -7,9 +7,28 @@ class AuthService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('auth_token', data['token']);
     await prefs.setString('user_name', data['user']['name']);
-    await prefs.setString('user_role', data['user']['role']);
+    await prefs.setString('user_role', data['user']['role'] ?? '');
     await prefs.setStringList('permissions', List<String>.from(data['user']['permissions'] ?? []));
+    await prefs.setBool('is_incharge', data['user']['is_incharge'] == true);
     return data;
+  }
+
+  /// Refreshes role/permissions/incharge flag from /me (e.g. after an admin
+  /// assigns a category). Silently keeps cached values if offline.
+  static Future<void> refreshProfile() async {
+    try {
+      final data = await ApiClient.get('/me') as Map<String, dynamic>;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('user_name', data['name'] ?? '');
+      await prefs.setString('user_role', data['role'] ?? '');
+      await prefs.setStringList('permissions', List<String>.from(data['permissions'] ?? []));
+      await prefs.setBool('is_incharge', data['is_incharge'] == true);
+    } catch (_) {}
+  }
+
+  static Future<bool> isIncharge() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool('is_incharge') ?? false;
   }
 
   static Future<void> logout() async {

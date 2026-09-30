@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../services/challan_service.dart';
 import '../../widgets/voice_note_player.dart';
+import '../review/review_screen.dart';
 
 class ChallanDetailScreen extends StatefulWidget {
   final int id;
@@ -19,6 +20,8 @@ class _ChallanDetailScreenState extends State<ChallanDetailScreen> {
     super.initState();
     _future = ChallanService.detail(widget.id);
   }
+
+  void _reload() => setState(() => _future = ChallanService.detail(widget.id));
 
   Widget _row(String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -49,7 +52,22 @@ class _ChallanDetailScreenState extends State<ChallanDetailScreen> {
             if (c['category_name'] != null) _row('Category', '${c['category_name']}'),
             _row('PO #', c['po']?['order_no'] ?? 'Without PO'),
             _row('Received', '${c['received_date']}'),
-            _row('Status', '${c['status']}'),
+            _row('Status', '${c['status_label'] ?? c['status']}'),
+            if (c['decision_remarks'] != null) _row('Incharge note', '${c['decision_remarks']}'),
+            if (c['reviewed_by'] != null) _row('Reviewed by', '${c['reviewed_by']}'),
+            if (c['grn_no'] != null) _row('GRN', '${c['grn_no']}'),
+            if (c['can_review'] == true)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: ElevatedButton.icon(
+                  icon: const Icon(Icons.fact_check),
+                  label: const Text('Inspect & Decide'),
+                  onPressed: () async {
+                    final done = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ReviewScreen(challanId: widget.id)));
+                    if (done == true) _reload();
+                  },
+                ),
+              ),
             if (c['vendor_challan_no'] != null) _row("Vendor Challan #", '${c['vendor_challan_no']}'),
             _row('Received by', '${c['received_by'] ?? ''}'),
             if ((c['remarks'] ?? '').toString().isNotEmpty) _row('Remarks', '${c['remarks']}'),
@@ -72,7 +90,8 @@ class _ChallanDetailScreenState extends State<ChallanDetailScreen> {
               ...items.map((i) => ListTile(
                     dense: true,
                     title: Text('${i['product_name']}'),
-                    subtitle: Text('Expected ${i['expected_qty']}  •  Received ${i['received_qty']}'),
+                    subtitle: Text('Expected ${i['expected_qty']}  •  Gate ${i['received_qty']}'
+                        '${(i['accepted_qty'] ?? 0) > 0 || (i['rejected_qty'] ?? 0) > 0 ? '\nAccepted ${i['accepted_qty']}  •  Rejected ${i['rejected_qty']}' : ''}'),
                     trailing: Text('${i['decision']}', style: const TextStyle(fontSize: 11)),
                   )),
             ],

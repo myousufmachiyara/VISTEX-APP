@@ -219,6 +219,15 @@ class _ReviewScreenState extends State<ReviewScreen> {
         Text('${d.po['order_no']} • ${d.po['vendor_name']}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         Text('${d.po['category_name']} • arrived ${c['received_date']} • ${c['received_by']}', style: const TextStyle(color: Colors.grey)),
         if ((c['vendor_challan_no'] ?? '').toString().isNotEmpty) Text("Vendor challan #${c['vendor_challan_no']}", style: const TextStyle(color: Colors.grey)),
+        if (TransportDetails.fromJson(c).isEmpty == false)
+          Text(
+            [
+              if ((c['vehicle_no'] ?? '').toString().isNotEmpty) 'Vehicle ${c['vehicle_no']}',
+              if ((c['driver_name'] ?? '').toString().isNotEmpty) 'Driver ${c['driver_name']}',
+              if ((c['driver_contact'] ?? '').toString().isNotEmpty) '${c['driver_contact']}',
+            ].join(' • '),
+            style: const TextStyle(color: Colors.grey),
+          ),
 
         if (c['has_objection'] == true) ...[
           const SizedBox(height: 12),

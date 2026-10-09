@@ -34,10 +34,12 @@ class ChallanService {
     String? objectionRemarks,
     String? voicePath,
     String? remarks,
+    TransportDetails? transport,
     required List<ChallanLineItem> items,
     required List<String> imagePaths,
   }) async {
     final fields = <String, String>{
+      ...?transport?.toFields(),
       'purchase_order_id': purchaseOrderId.toString(),
       'received_date': receivedDate,
       'has_objection': hasObjection ? '1' : '0',
@@ -60,10 +62,12 @@ class ChallanService {
     required String vendorName,
     required String receivedDate,
     String? remarks,
+    TransportDetails? transport,
     required List<DirectItem> items,
     required List<String> imagePaths,
   }) async {
     final fields = <String, String>{
+      ...?transport?.toFields(),
       'category_id': categoryId.toString(),
       'vendor_name': vendorName,
       'received_date': receivedDate,
@@ -73,6 +77,27 @@ class ChallanService {
       fields.addAll(items[i].toFields(i));
     }
     final data = await ApiClient.multipart('/challans/direct', fields, {'challan_images[]': imagePaths});
+    return data as Map<String, dynamic>;
+  }
+
+  /// Edit a challan before the incharge inspects it.
+  /// [fields] holds the text fields (see API docs); [keepImages] are the server paths
+  /// from `image_paths` that stay; [newImagePaths] are new local photos.
+  static Future<Map<String, dynamic>> update({
+    required int id,
+    required Map<String, String> fields,
+    required List<String> keepImages,
+    List<String> newImagePaths = const [],
+    String? newVoicePath,
+  }) async {
+    final all = <String, String>{...fields};
+    for (int i = 0; i < keepImages.length; i++) {
+      all['keep_images[$i]'] = keepImages[i];
+    }
+    final data = await ApiClient.multipart('/challans/$id/update', all, {
+      if (newImagePaths.isNotEmpty) 'challan_images[]': newImagePaths,
+      if (newVoicePath != null) 'objection_voice': [newVoicePath],
+    });
     return data as Map<String, dynamic>;
   }
 }

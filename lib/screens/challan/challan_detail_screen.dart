@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../services/challan_service.dart';
 import '../../widgets/voice_note_player.dart';
 import '../review/review_screen.dart';
+import 'challan_edit_screen.dart';
 
 class ChallanDetailScreen extends StatefulWidget {
   final int id;
@@ -35,6 +36,22 @@ class _ChallanDetailScreenState extends State<ChallanDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Challan Detail')),
+      floatingActionButton: FutureBuilder<Map<String, dynamic>>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.data?['can_edit'] != true) return const SizedBox.shrink();
+          return FloatingActionButton.extended(
+            icon: const Icon(Icons.edit),
+            label: const Text('Edit'),
+            onPressed: () async {
+              final saved = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(builder: (_) => ChallanEditScreen(challan: snap.data!)),
+              );
+              if (saved == true) _reload();
+            },
+          );
+        },
+      ),
       body: FutureBuilder<Map<String, dynamic>>(
         future: _future,
         builder: (context, snap) {
@@ -69,6 +86,9 @@ class _ChallanDetailScreenState extends State<ChallanDetailScreen> {
                 ),
               ),
             if (c['vendor_challan_no'] != null) _row("Vendor Challan #", '${c['vendor_challan_no']}'),
+            if ((c['vehicle_no'] ?? '').toString().isNotEmpty) _row('Vehicle No.', '${c['vehicle_no']}'),
+            if ((c['driver_name'] ?? '').toString().isNotEmpty) _row('Driver', '${c['driver_name']}'),
+            if ((c['driver_contact'] ?? '').toString().isNotEmpty) _row('Driver Contact', '${c['driver_contact']}'),
             _row('Received by', '${c['received_by'] ?? ''}'),
             if ((c['remarks'] ?? '').toString().isNotEmpty) _row('Remarks', '${c['remarks']}'),
 
@@ -113,6 +133,7 @@ class _ChallanDetailScreenState extends State<ChallanDetailScreen> {
                   borderRadius: BorderRadius.circular(8),
                   child: CachedNetworkImage(imageUrl: url, width: 90, height: 90, fit: BoxFit.cover),
                 )).toList()),
+            const SizedBox(height: 80),
           ]);
         },
       ),

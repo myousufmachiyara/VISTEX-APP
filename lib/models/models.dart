@@ -221,6 +221,29 @@ class VendorPoGroup {
       );
 }
 
+/// Optional vehicle / driver details captured at the gate.
+class TransportDetails {
+  final String vehicleNo;
+  final String driverName;
+  final String driverContact;
+  const TransportDetails({this.vehicleNo = '', this.driverName = '', this.driverContact = ''});
+
+  factory TransportDetails.fromJson(Map<String, dynamic> j) => TransportDetails(
+        vehicleNo: (j['vehicle_no'] ?? '').toString(),
+        driverName: (j['driver_name'] ?? '').toString(),
+        driverContact: (j['driver_contact'] ?? '').toString(),
+      );
+
+  bool get isEmpty => vehicleNo.trim().isEmpty && driverName.trim().isEmpty && driverContact.trim().isEmpty;
+
+  // Always sent (even blank) so clearing a field on edit is saved.
+  Map<String, String> toFields() => {
+        'vehicle_no': vehicleNo.trim().toUpperCase(),
+        'driver_name': driverName.trim(),
+        'driver_contact': driverContact.trim(),
+      };
+}
+
 class DirectItem {
   String name;
   double qty;

@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../models/models.dart';
 import '../../services/challan_service.dart';
 import '../../services/api_client.dart';
+import '../../widgets/transport_fields.dart';
 
 class ChallanDirectScreen extends StatefulWidget {
   final CategoryOption category;
@@ -20,10 +21,20 @@ class _ChallanDirectScreenState extends State<ChallanDirectScreen> {
   final _unitCtrl = TextEditingController();
   final _rateCtrl = TextEditingController();
   final _remarksCtrl = TextEditingController();
+  final _transport = TransportControllers();
   final List<DirectItem> _items = [];
   final List<XFile> _images = [];
   final _picker = ImagePicker();
   bool _saving = false;
+
+  @override
+  void dispose() {
+    for (final c in [_vendorCtrl, _nameCtrl, _qtyCtrl, _unitCtrl, _rateCtrl, _remarksCtrl]) {
+      c.dispose();
+    }
+    _transport.dispose();
+    super.dispose();
+  }
 
   static const _unitChips = ['kg', 'pcs', 'meter', 'box', 'bag', 'ltr', 'dozen'];
 
@@ -61,6 +72,8 @@ class _ChallanDirectScreenState extends State<ChallanDirectScreen> {
   Future<void> _save() async {
     if (_items.isEmpty) return _snack('Add at least one item.');
     if (_images.isEmpty) return _snack('Add at least one photo.');
+    final transportError = _transport.validate();
+    if (transportError != null) return _snack(transportError);
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _saving = true);
     try {
@@ -69,6 +82,7 @@ class _ChallanDirectScreenState extends State<ChallanDirectScreen> {
         vendorName: _vendorCtrl.text.trim(),
         receivedDate: DateTime.now().toIso8601String().split('T').first,
         remarks: _remarksCtrl.text.trim(),
+        transport: _transport.value,
         items: _items,
         imagePaths: _images.map((x) => x.path).toList(),
       );
@@ -150,6 +164,8 @@ class _ChallanDirectScreenState extends State<ChallanDirectScreen> {
           child: Padding(padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text('Total: Rs. ${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)))),
       OutlinedButton.icon(icon: const Icon(Icons.add), label: const Text('Add Item'), onPressed: () => setState(() => _step = 1)),
+      const SizedBox(height: 16),
+      TransportFields(controllers: _transport),
       const SizedBox(height: 16),
       TextField(controller: _remarksCtrl, decoration: const InputDecoration(labelText: 'Remarks (optional)')),
       const SizedBox(height: 16),

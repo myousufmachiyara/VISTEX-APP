@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../models/models.dart';
 import '../../services/challan_service.dart';
 import '../../services/api_client.dart';
+import '../../widgets/transport_fields.dart';
 import '../../widgets/voice_note_recorder.dart';
 
 class ChallanItemsScreen extends StatefulWidget {
@@ -24,6 +25,7 @@ class _ChallanItemsScreenState extends State<ChallanItemsScreen> {
   final _objectionCtrl = TextEditingController();
   final _remarksCtrl = TextEditingController();
   final _vendorChallanNoCtrl = TextEditingController();
+  final _transport = TransportControllers();
   final List<XFile> _images = [];
   final _picker = ImagePicker();
 
@@ -31,6 +33,15 @@ class _ChallanItemsScreenState extends State<ChallanItemsScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _transport.dispose();
+    _objectionCtrl.dispose();
+    _remarksCtrl.dispose();
+    _vendorChallanNoCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -60,6 +71,11 @@ class _ChallanItemsScreenState extends State<ChallanItemsScreen> {
       messenger.showSnackBar(const SnackBar(content: Text('Add at least one photo.')));
       return;
     }
+    final transportError = _transport.validate();
+    if (transportError != null) {
+      messenger.showSnackBar(SnackBar(content: Text(transportError)));
+      return;
+    }
     if (_hasObjection && _objectionCtrl.text.trim().isEmpty && _voicePath == null) {
       messenger.showSnackBar(const SnackBar(content: Text('Add an objection note or record a voice note.')));
       return;
@@ -74,6 +90,7 @@ class _ChallanItemsScreenState extends State<ChallanItemsScreen> {
         objectionRemarks: _hasObjection ? _objectionCtrl.text.trim() : null,
         voicePath: _hasObjection ? _voicePath : null,
         remarks: _remarksCtrl.text.trim().isEmpty ? null : _remarksCtrl.text.trim(),
+        transport: _transport.value,
         items: _items,
         imagePaths: _images.map((x) => x.path).toList(),
       );
@@ -99,6 +116,8 @@ class _ChallanItemsScreenState extends State<ChallanItemsScreen> {
                 Text(widget.vendorName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 const SizedBox(height: 16),
                 TextField(controller: _vendorChallanNoCtrl, decoration: const InputDecoration(labelText: "Vendor's Challan # (optional)")),
+                const SizedBox(height: 16),
+                TransportFields(controllers: _transport),
                 const SizedBox(height: 16),
                 const Text('Items Received', style: TextStyle(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),

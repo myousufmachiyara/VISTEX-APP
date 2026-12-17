@@ -110,7 +110,7 @@ class _ChallanDetailScreenState extends State<ChallanDetailScreen> {
               ...items.map((i) => ListTile(
                     dense: true,
                     title: Text('${i['product_name']}'),
-                    subtitle: Text('Expected ${i['expected_qty']}  •  Gate ${i['received_qty']}'
+                    subtitle: Text('Expected ${i['expected_qty']}  •  Gate ${i['received_qty']}${i['packs'] != null ? '  •  ${i['packs']} bags' : ''}'
                         '${(i['accepted_qty'] ?? 0) > 0 || (i['rejected_qty'] ?? 0) > 0 ? '\nAccepted ${i['accepted_qty']}  •  Rejected ${i['rejected_qty']}' : ''}'),
                     trailing: Text('${i['decision']}', style: const TextStyle(fontSize: 11)),
                   )),

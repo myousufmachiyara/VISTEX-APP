@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../services/auth_service.dart';
+import '../gate/gate_pass_list_screen.dart';
 import 'challan_category_screen.dart';
 import 'challan_list_screen.dart';
 
@@ -24,9 +26,18 @@ class ChallanDirectionScreen extends StatelessWidget {
             _Choice(
               icon: Icons.north_east,
               title: 'OUT',
-              subtitle: 'Send goods out — coming soon',
-              color: Colors.grey,
-              onTap: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Challan OUT is coming soon.'))),
+              subtitle: 'Check goods out against a gate pass',
+              color: Colors.deepOrange,
+              onTap: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final navigator = Navigator.of(context);
+                await AuthService.refreshProfile();
+                if (!await AuthService.can('stock_movements.gate')) {
+                  messenger.showSnackBar(const SnackBar(content: Text('Only the gate can check goods out.')));
+                  return;
+                }
+                navigator.push(MaterialPageRoute(builder: (_) => const GatePassListScreen()));
+              },
             ),
             const Spacer(),
             OutlinedButton.icon(

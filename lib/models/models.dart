@@ -27,6 +27,11 @@ class ChallanLineItem {
   final String description;
   double expectedQty;
   double receivedQty;
+  final bool graded;
+  double qtyA = 0, qtyB = 0, qtyC = 0;
+  double? packs;            // bags / packs counted at the gate
+  final double? qtyPerPack; // from the PO, when it was ordered in packs
+  final String unit;
 
   ChallanLineItem({
     this.purchaseOrderItemId,
@@ -34,7 +39,17 @@ class ChallanLineItem {
     required this.description,
     required this.expectedQty,
     this.receivedQty = 0,
-  });
+    this.graded = false,
+    this.qtyPerPack,
+    this.unit = '',
+  }) {
+    if (graded) qtyA = receivedQty;
+  }
+
+  void setGrades({double? a, double? b, double? c}) {
+    qtyA = a ?? qtyA; qtyB = b ?? qtyB; qtyC = c ?? qtyC;
+    receivedQty = qtyA + qtyB + qtyC;
+  }
 
   factory ChallanLineItem.fromJson(Map<String, dynamic> j) => ChallanLineItem(
         purchaseOrderItemId: j['purchase_order_item_id'],
@@ -42,13 +57,22 @@ class ChallanLineItem {
         description: j['description'] ?? '',
         expectedQty: (j['expected'] as num).toDouble(),
         receivedQty: (j['expected'] as num).toDouble(), // default to full received
-      );
+        graded: j['graded'] == true,
+        qtyPerPack: j['qty_per_pack'] == null ? null : (j['qty_per_pack'] as num).toDouble(),
+        unit: j['unit'] ?? '',
+      )..packs = j['packs'] == null ? null : (j['packs'] as num).toDouble(); // bags pre-filled from the PO
 
   Map<String, String> toJson(int index) => {
       'items[$index][purchase_order_item_id]': purchaseOrderItemId?.toString() ?? '',
       'items[$index][product_id]': productId?.toString() ?? '',
       'items[$index][expected_qty]': expectedQty.toString(),
       'items[$index][received_qty]': receivedQty.toString(),
+      if (packs != null) 'items[$index][packs]': packs.toString(),
+      if (graded) ...{
+        'items[$index][qty_a]': qtyA.toString(),
+        'items[$index][qty_b]': qtyB.toString(),
+        'items[$index][qty_c]': qtyC.toString(),
+      },
     };
 }
 
@@ -194,9 +218,10 @@ class PoCard {
   final String orderDate;
   final bool selectable;
   final String? note;
+  final String itemsSummary;
   final List<String> inchargeNames;
   PoCard({required this.id, required this.orderNo, required this.type, required this.status, required this.orderDate,
-      required this.selectable, this.note, required this.inchargeNames});
+      required this.selectable, this.note, required this.inchargeNames, this.itemsSummary = ''});
   factory PoCard.fromJson(Map<String, dynamic> j) => PoCard(
         id: j['id'],
         orderNo: j['order_no'],
@@ -205,6 +230,7 @@ class PoCard {
         orderDate: j['order_date'],
         selectable: j['selectable'] == true,
         note: j['note'],
+        itemsSummary: j['items_summary'] ?? '',
         inchargeNames: List<String>.from(j['incharge_names'] ?? const []),
       );
 }
@@ -334,6 +360,11 @@ class ReviewLine {
   double? newQuantity;
   double? newRate;
   String note;
+  // Processed fabric (Processing PO): accepted is counted as A / B / C quality
+  bool graded;
+  double? gatePacks;
+  double gateA, gateB, gateC;
+  double qtyA, qtyB, qtyC;
 
   ReviewLine({
     this.purchaseOrderItemId,
@@ -349,9 +380,32 @@ class ReviewLine {
     this.newQuantity,
     this.newRate,
     this.note = '',
+    this.graded = false,
+    this.gateA = 0, this.gateB = 0, this.gateC = 0,
+    this.qtyA = 0, this.qtyB = 0, this.qtyC = 0,
   });
 
-  factory ReviewLine.fromJson(Map<String, dynamic> j) => ReviewLine(
+  factory ReviewLine.fromJson(Map<String, dynamic> j, {bool graded = false}) {
+    final l = ReviewLine._fromJson(j);
+    l.gatePacks = j['gate_packs'] == null ? null : (j['gate_packs'] as num).toDouble();
+    if (graded) {
+      l.graded = true;
+      l.gateA = _d(j['gate_a']); l.gateB = _d(j['gate_b']); l.gateC = _d(j['gate_c']);
+      final hasGrades = l.gateA + l.gateB + l.gateC > 0;
+      l.qtyA = hasGrades ? l.gateA : l.gateQty;
+      l.qtyB = hasGrades ? l.gateB : 0;
+      l.qtyC = hasGrades ? l.gateC : 0;
+      l.acceptedQty = l.qtyA + l.qtyB + l.qtyC;
+    }
+    return l;
+  }
+
+  void setGrades({double? a, double? b, double? c}) {
+    qtyA = a ?? qtyA; qtyB = b ?? qtyB; qtyC = c ?? qtyC;
+    acceptedQty = qtyA + qtyB + qtyC;
+  }
+
+  factory ReviewLine._fromJson(Map<String, dynamic> j) => ReviewLine(
         purchaseOrderItemId: j['purchase_order_item_id'],
         description: j['description'] ?? '',
         unit: j['unit'] ?? '',
@@ -370,9 +424,11 @@ class ReviewLine {
         'purchase_order_item_id': purchaseOrderItemId,
         'accepted_qty': acceptedQty,
         'rejected_qty': rejectedQty,
+        if (graded) ...{'qty_a': qtyA, 'qty_b': qtyB, 'qty_c': qtyC},
         if (newQuantity != null) 'new_quantity': newQuantity,
         if (newRate != null) 'new_rate': newRate,
         if (note.trim().isNotEmpty) 'note': note.trim(),
+        'packs': gatePacks, // bags as confirmed by the inspector
       };
 }
 
@@ -383,14 +439,18 @@ class ReviewData {
   final Map<String, String> decisions;
   final List<Map<String, dynamic>> yarnAtMill;
 
-  ReviewData({required this.challan, required this.po, required this.lines, required this.decisions, required this.yarnAtMill});
+  ReviewData({required this.challan, required this.po, required this.lines, required this.decisions, required this.yarnAtMill, this.extra = const {}});
 
   bool get isWeaving => po['type'] == 'weaving';
+  bool get isProcessing => po['type'] == 'processing';
+  double get greigeInProcess => _d(extra['greige_in_process']);
+  final Map<String, dynamic> extra;
 
   factory ReviewData.fromJson(Map<String, dynamic> j) => ReviewData(
         challan: Map<String, dynamic>.from(j['challan'] ?? {}),
         po: Map<String, dynamic>.from(j['po'] ?? {}),
-        lines: ((j['lines'] as List?) ?? []).map((e) => ReviewLine.fromJson(Map<String, dynamic>.from(e))).toList(),
+        lines: ((j['lines'] as List?) ?? []).map((e) => ReviewLine.fromJson(Map<String, dynamic>.from(e), graded: j['po']?['type'] == 'processing')).toList(),
+        extra: Map<String, dynamic>.from(j['processing'] ?? {}),
         decisions: Map<String, String>.from(j['decisions'] ?? {}),
         yarnAtMill: ((j['weaving']?['yarn_at_mill'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e)).toList(),
       );

@@ -113,7 +113,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         decision: _decision,
         lines: _data!.lines,
         remarks: _remarksCtrl.text,
-        isFinalReceiving: _data!.isWeaving && _isFinal,
+        isFinalReceiving: (_data!.isWeaving || _data!.isProcessing) && _isFinal,
         amend: amend,
       );
       if (!mounted) return;
@@ -150,11 +150,30 @@ class _ReviewScreenState extends State<ReviewScreen> {
             _chip('Received', l.alreadyReceived),
             _chip('Outstanding', l.outstanding, bold: true),
             _chip('Gate count', l.gateQty),
-            _chip('Rate', l.rate),
           ]),
           const SizedBox(height: 10),
+          // Bags: pre-filled from the gate, the inspector can correct it
+          SizedBox(width: 160, child: _numField('Bags / packs', l.gatePacks, (v) => l.gatePacks = v)),
+          const SizedBox(height: 10),
+          if (l.graded) ...[
+            if (l.gateA + l.gateB + l.gateC > 0)
+              Text('Gate: A ${_fmt(l.gateA)} · B ${_fmt(l.gateB)} · C ${_fmt(l.gateC)}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(child: _numField('A quality', l.qtyA, (v) => l.setGrades(a: v ?? 0))),
+              const SizedBox(width: 8),
+              Expanded(child: _numField('B quality', l.qtyB, (v) => l.setGrades(b: v ?? 0))),
+              const SizedBox(width: 8),
+              Expanded(child: _numField('C quality', l.qtyC, (v) => l.setGrades(c: v ?? 0))),
+            ]),
+            const SizedBox(height: 6),
+            Text('Accepted: ${_fmt(l.acceptedQty)}${l.overOutstanding && !amending ? '  — over outstanding' : ''}',
+                style: TextStyle(fontWeight: FontWeight.w600, color: l.overOutstanding && !amending ? Colors.red : null)),
+            const SizedBox(height: 6),
+          ],
           Row(children: [
-            Expanded(child: _numField('Accept', l.acceptedQty, (v) => l.acceptedQty = v ?? 0, error: l.overOutstanding && !amending)),
+            if (!l.graded) Expanded(child: _numField('Accept', l.acceptedQty, (v) => l.acceptedQty = v ?? 0, error: l.overOutstanding && !amending)),
+            if (!l.graded) const SizedBox(width: 10),
             const SizedBox(width: 10),
             Expanded(child: _numField('Reject', l.rejectedQty, (v) => l.rejectedQty = v ?? 0)),
           ]),
@@ -173,7 +192,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             Row(children: [
               Expanded(child: _numField('New PO qty', l.newQuantity, (v) => l.newQuantity = v, hint: _fmt(l.orderedQty))),
               const SizedBox(width: 10),
-              Expanded(child: _numField('New rate', l.newRate, (v) => l.newRate = v, hint: _fmt(l.rate))),
+              Expanded(child: _numField('New rate', l.newRate, (v) => l.newRate = v, hint: 'unchanged')),
             ]),
           ],
         ]),
@@ -308,12 +327,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
               decoration: const InputDecoration(labelText: 'New rate per pick (optional)')),
           const SizedBox(height: 8),
         ],
-        if (d.isWeaving && (_decision == 'accept' || _decision == 'accept_with_objection'))
+        if ((d.isWeaving || d.isProcessing) && (_decision == 'accept' || _decision == 'accept_with_objection'))
           CheckboxListTile(
             value: _isFinal,
             onChanged: (v) => setState(() => _isFinal = v ?? false),
-            title: const Text('Final receiving'),
-            subtitle: const Text('Close the PO and consume all yarn left at the mill'),
+            title: Text(d.isProcessing ? 'Final delivery' : 'Final receiving'),
+            subtitle: Text(d.isProcessing
+                ? 'Close the PO and consume all greige left at the mill (${_fmt(d.greigeInProcess)} m in process)'
+                : 'Close the PO and consume all yarn left at the mill'),
             controlAffinity: ListTileControlAffinity.leading,
             dense: true,
           ),

@@ -86,6 +86,8 @@ class _CategoryPoListScreenState extends State<CategoryPoListScreen> {
                         title: Text(po.orderNo, style: const TextStyle(fontWeight: FontWeight.bold)),
                         subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text('${po.type.toUpperCase()} • ${po.orderDate}', style: const TextStyle(fontSize: 12)),
+                          if (po.itemsSummary.isNotEmpty)
+                            Text(po.itemsSummary, style: const TextStyle(fontSize: 12, color: Colors.black87)),
                           if (po.status == 'Pending')
                             Text('Incharge: ${po.inchargeNames.isEmpty ? 'Not assigned' : po.inchargeNames.join(', ')}',
                                 style: const TextStyle(fontSize: 12, color: Colors.deepOrange, fontWeight: FontWeight.w600)),

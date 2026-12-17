@@ -18,6 +18,8 @@ class ChallanItemsScreen extends StatefulWidget {
 
 class _ChallanItemsScreenState extends State<ChallanItemsScreen> {
   List<ChallanLineItem> _items = [];
+  final Map<int, Key> _qtyKeys = {}; // rebuilds a quantity field after bags fill it
+  final Map<int, Key> _packKeys = {}; // rebuilds a bags field after the quantity fills it
   bool _loading = true;
   bool _submitting = false;
   bool _hasObjection = false;
@@ -70,6 +72,13 @@ class _ChallanItemsScreenState extends State<ChallanItemsScreen> {
     if (_images.isEmpty) {
       messenger.showSnackBar(const SnackBar(content: Text('Add at least one photo.')));
       return;
+    }
+    // Not more than the PO has open ("Expected" is what is still open on the PO)
+    for (final i in _items) {
+      if (i.receivedQty > i.expectedQty + 0.0005) {
+        messenger.showSnackBar(SnackBar(content: Text('${i.description}: ${i.receivedQty} is more than the ${i.expectedQty} ${i.unit} open on the PO.')));
+        return;
+      }
     }
     final transportError = _transport.validate();
     if (transportError != null) {
@@ -130,18 +139,68 @@ class _ChallanItemsScreenState extends State<ChallanItemsScreen> {
                       padding: const EdgeInsets.all(12),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(item.description, style: const TextStyle(fontWeight: FontWeight.w600)),
-                        Text('Expected: ${item.expectedQty}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                        Text('Expected: ${item.expectedQty} ${item.unit}${item.qtyPerPack != null && item.qtyPerPack! > 1 ? '  (${item.qtyPerPack} per pack)' : ''}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
                         const SizedBox(height: 8),
                         TextFormField(
-                          initialValue: item.receivedQty.toString(),
+                          key: _packKeys[idx],
+                          initialValue: item.packs == null ? '' : '${item.packs}',
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(labelText: 'Received Qty', isDense: true),
-                          onChanged: (v) => _items[idx].receivedQty = double.tryParse(v) ?? 0,
+                          decoration: const InputDecoration(labelText: 'No. of Bags / Packs', isDense: true),
+                          onChanged: (v) => setState(() {
+                            final n = double.tryParse(v);
+                            _items[idx].packs = n;
+                            // Known pack size: fill the quantity counted
+                            if (n != null && item.qtyPerPack != null && !item.graded) {
+                              _items[idx].receivedQty = double.parse((n * item.qtyPerPack!).toStringAsFixed(3));
+                              _qtyKeys[idx] = UniqueKey();
+                            }
+                          }),
                         ),
+                        const SizedBox(height: 8),
+                        if (item.graded) ...[
+                          Row(children: [
+                            for (final g in const ['A', 'B', 'C']) ...[
+                              Expanded(child: TextFormField(
+                                initialValue: (g == 'A' ? item.qtyA : g == 'B' ? item.qtyB : item.qtyC).toString(),
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                decoration: InputDecoration(labelText: '$g quality', isDense: true),
+                                onChanged: (v) => setState(() {
+                                  final q = double.tryParse(v) ?? 0;
+                                  if (g == 'A') _items[idx].setGrades(a: q);
+                                  if (g == 'B') _items[idx].setGrades(b: q);
+                                  if (g == 'C') _items[idx].setGrades(c: q);
+                                }),
+                              )),
+                              if (g != 'C') const SizedBox(width: 8),
+                            ],
+                          ]),
+                          const SizedBox(height: 6),
+                          Text('Total received: ${item.receivedQty}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                        ] else
+                          TextFormField(
+                            key: _qtyKeys[idx],
+                            initialValue: item.receivedQty.toString(),
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: const InputDecoration(labelText: 'Received Qty', isDense: true),
+                            onChanged: (v) => setState(() {
+                              final q = double.tryParse(v) ?? 0;
+                              _items[idx].receivedQty = q;
+                              // Known pack size: keep the bag count in step
+                              if (item.qtyPerPack != null && item.qtyPerPack! > 0) {
+                                _items[idx].packs = double.parse((q / item.qtyPerPack!).toStringAsFixed(2));
+                                _packKeys[idx] = UniqueKey();
+                              }
+                            }),
+                          ),
                       ]),
                     ),
                   );
                 }),
+                if (_items.any((i) => i.packs != null))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('Total bags / packs: ${_items.fold<double>(0, (t, i) => t + (i.packs ?? 0))}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ),
                 const SizedBox(height: 12),
                 SwitchListTile(
                   value: _hasObjection,

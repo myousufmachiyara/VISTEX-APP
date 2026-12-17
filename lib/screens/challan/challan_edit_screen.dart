@@ -24,7 +24,12 @@ class _PoLine {
   final String name;
   final double expected;
   final TextEditingController qty;
-  _PoLine(this.id, this.name, this.expected, double received) : qty = TextEditingController(text: _fmt(received));
+  final TextEditingController packs;
+  final double? perPack; // PO pack size: bags × perPack = qty
+  final double? maxQty;  // most the PO still has open for this line
+  _PoLine(this.id, this.name, this.expected, double received, num? packs, {this.perPack, this.maxQty})
+      : qty = TextEditingController(text: _fmt(received)),
+        packs = TextEditingController(text: packs == null ? '' : _fmt(packs));
 }
 
 String _fmt(num v) => v == v.roundToDouble() ? v.toInt().toString() : v.toString();
@@ -87,7 +92,8 @@ class _ChallanEditScreenState extends State<ChallanEditScreen> {
       _loadCategories();
     } else {
       for (final i in (c['items'] as List? ?? const [])) {
-        _lines.add(_PoLine(i['id'] as int, '${i['product_name']}', (i['expected_qty'] as num).toDouble(), (i['received_qty'] as num).toDouble()));
+        _lines.add(_PoLine(i['id'] as int, '${i['product_name']}', (i['expected_qty'] as num).toDouble(), (i['received_qty'] as num).toDouble(), i['packs'] as num?,
+            perPack: (i['qty_per_pack'] as num?)?.toDouble(), maxQty: (i['max_qty'] as num?)?.toDouble()));
       }
       _hasObjection = c['has_objection'] == true;
       _objectionCtrl.text = (c['objection_remarks'] ?? '').toString();
@@ -111,6 +117,7 @@ class _ChallanEditScreenState extends State<ChallanEditScreen> {
     }
     for (final l in _lines) {
       l.qty.dispose();
+      l.packs.dispose();
     }
     _transport.dispose();
     super.dispose();
@@ -219,8 +226,11 @@ class _ChallanEditScreenState extends State<ChallanEditScreen> {
       for (int i = 0; i < _lines.length; i++) {
         final q = double.tryParse(_lines[i].qty.text);
         if (q == null || q < 0) return _snack('Enter a valid quantity for ${_lines[i].name}.');
+        final mx = _lines[i].maxQty;
+        if (mx != null && q > mx + 0.0005) return _snack('${_lines[i].name}: only ${_fmt(mx)} is open on the PO.');
         fields['items[$i][id]'] = '${_lines[i].id}';
         fields['items[$i][received_qty]'] = q.toString();
+        fields['items[$i][packs]'] = _lines[i].packs.text.trim();
       }
     }
 
@@ -330,9 +340,25 @@ class _ChallanEditScreenState extends State<ChallanEditScreen> {
                   Text('Expected: ${_fmt(l.expected)}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
                   const SizedBox(height: 8),
                   TextField(
+                    controller: l.packs,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(labelText: 'No. of Bags / Packs', isDense: true,
+                        helperText: l.perPack != null && l.perPack! > 1 ? '${_fmt(l.perPack!)} per pack' : null),
+                    onChanged: (v) {
+                      final n = double.tryParse(v);
+                      if (n != null && l.perPack != null) l.qty.text = _fmt(double.parse((n * l.perPack!).toStringAsFixed(3)));
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
                     controller: l.qty,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Received Qty', isDense: true),
+                    decoration: InputDecoration(labelText: 'Received Qty', isDense: true,
+                        helperText: l.maxQty != null ? 'Max ${_fmt(l.maxQty!)} open on the PO' : null),
+                    onChanged: (v) {
+                      final q = double.tryParse(v);
+                      if (q != null && l.perPack != null && l.perPack! > 0) l.packs.text = _fmt(double.parse((q / l.perPack!).toStringAsFixed(2)));
+                    },
                   ),
                 ]),
               ),
